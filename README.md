@@ -17,7 +17,7 @@ La API de AntSeed queda en `127.0.0.1:8377`, solo local. Hermes debe correr en r
 
 ## Instalación automatizada
 
-En la terminal de tu ZimaBoard (SSH o terminal web):
+Primero instalá **Hermes Agent** desde la tienda de ZimaOS y dejalo corriendo. Después, en la terminal de tu ZimaBoard (SSH o terminal web):
 
 ```sh
 git clone https://github.com/nicolight-copernight/antseed-zimaos-hermes.git
