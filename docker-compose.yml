@@ -1,0 +1,56 @@
+name: antseed
+services:
+  antseed:
+    image: node:22
+    container_name: antseed-buyer
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      HOME: /data
+    volumes:
+      - type: bind
+        source: /DATA/AppData/antseed
+        target: /data
+    command:
+      - sh
+      - -c
+      - "if [ ! -x /data/.npm-global/bin/antseed ]; then npm install -g --prefix /data/.npm-global @antseed/cli@latest; fi; /data/.npm-global/bin/antseed --version; (while true; do /data/.npm-global/bin/antseed network browse --tag free --services --top 30 --json > /data/modelos-gratis.json.tmp 2>/dev/null && mv /data/modelos-gratis.json.tmp /data/modelos-gratis.json; sleep 3600; done) & exec /data/.npm-global/bin/antseed buyer start --max-input-usd-per-million 0 --max-output-usd-per-million 0"
+  antseed-ui:
+    image: python:3-alpine
+    container_name: antseed-ui
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - type: bind
+        source: /DATA/AppData/antseed/ui.py
+        target: /ui.py
+        read_only: true
+      - type: bind
+        source: /DATA/AppData/antseed
+        target: /data
+      - type: bind
+        source: /DATA/AppData/hermes/config.yaml
+        target: /hermes-config.yaml
+    command: ["python3", "/ui.py"]
+    x-casaos:
+      volumes:
+        - container: /data
+          description:
+            en_US: AntSeed data
+x-casaos:
+  id: local.antseed.buyer
+  architectures:
+    - amd64
+    - arm64
+  main: antseed
+  category: AI
+  developer: AntSeed
+  author: AntSeed
+  tagline:
+    en_US: AntSeed buyer proxy, free models only (0 USD caps).
+  description:
+    en_US: Local AntSeed buyer proxy on 127.0.0.1:8377 for Hermes. Price caps are 0 USD.
+  icon: https://antseed.com/brand/downloads/antseed-ants-token.png
+  title:
+    en_US: AntSeed
+  port_map: "8378"

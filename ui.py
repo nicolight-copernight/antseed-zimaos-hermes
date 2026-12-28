@@ -1,0 +1,174 @@
+import json, os, re, shutil, urllib.request
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
+PAGE = """<!doctype html><html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>AntSeed</title>
+<style>
+body{font-family:system-ui,sans-serif;background:#0f1312;color:#eceee9;margin:0;padding:24px}
+.card{max-width:820px;margin:auto;background:#181d1b;border-radius:16px;padding:24px}
+.green{color:#98c463}.muted{color:#9aa39d}img{width:72px;height:72px;border-radius:16px;float:right}
+button{background:#98c463;border:0;border-radius:10px;padding:12px 18px;font-size:16px;cursor:pointer;margin:6px 6px 6px 0}
+pre{background:#0f1312;border-radius:10px;padding:14px;white-space:pre-wrap;word-break:break-word}
+table{width:100%;border-collapse:collapse}td,th{padding:8px;border-bottom:1px solid #2a322e;text-align:left}
+</style></head><body><div class="card">
+<img src="https://antseed.com/brand/downloads/antseed-ants-token.png" alt="AntSeed">
+<h1>AntSeed</h1><p class="muted">Solo modelos gratis en vivo · topes 0 USD · elegí principal y hasta 6 respaldos para Hermes</p>
+<p>Estado: <b id="estado" class="green">revisando…</b> · <span id="actualizado" class="muted"></span></p>
+<table><thead><tr><th>Principal</th><th>Respaldo</th><th>Modelo gratis</th><th>Proveedor</th></tr></thead>
+<tbody id="modelos"><tr><td colspan="4">Cargando modelos gratis…</td></tr></tbody></table>
+<button onclick="aplicar()">Aplicar a Hermes</button>
+<button onclick="probar()">Probar principal gratis</button>
+<pre id="salida">Sin cambios todavía.</pre>
+<p class="muted">API local 127.0.0.1:8377 · Interfaz 8378 · La lista se refresca sola cada 1 hora.</p>
+</div><script>
+let modelos=[];
+async function cargar(){
+ let r=await fetch('/api/modelos');let d=await r.json();modelos=d.modelos||[];
+ document.getElementById('estado').textContent=d.ok?'activo':'sin respuesta';
+ document.getElementById('actualizado').textContent=d.actualizado?('lista de '+d.actualizado):'';
+ let sel=d.seleccion||{};let tb=document.getElementById('modelos');tb.innerHTML='';
+ modelos.forEach(m=>{
+  let tr=document.createElement('tr');
+  tr.innerHTML='<td><input type="radio" name="principal" value="'+m.modelo+'"'+(sel.principal===m.modelo?' checked':'')+'></td>'+
+  '<td><input type="checkbox" class="respaldo" value="'+m.modelo+'"'+((sel.respaldos||[]).includes(m.modelo)?' checked':'')+'></td>'+
+  '<td>'+m.modelo+'</td><td class="muted">'+m.proveedor+'</td>';
+  tb.appendChild(tr);});
+ if(!modelos.length)tb.innerHTML='<tr><td colspan="4">No hay modelos gratis en la lista todavía. Esperá el refresco.</td></tr>';
+}
+async function aplicar(){
+ let p=document.querySelector('input[name=principal]:checked');
+ let resp=[...document.querySelectorAll('.respaldo:checked')].map(x=>x.value).filter(x=>!p||x!==p.value);
+ let s=document.getElementById('salida');
+ if(!p){s.textContent='Elegí un modelo principal.';return;}
+ if(resp.length>6){s.textContent='Máximo 6 respaldos. Marcaste '+resp.length+'.';return;}
+ s.textContent='Aplicando…';
+ let r=await fetch('/api/aplicar',{method:'POST',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({principal:p.value,respaldos:resp})});
+ s.textContent=JSON.stringify(await r.json(),null,2);
+}
+async function probar(){let s=document.getElementById('salida');s.textContent='Probando…';
+ let r=await fetch('/api/probar',{method:'POST'});s.textContent=JSON.stringify(await r.json(),null,2);}
+cargar();
+</script></body></html>"""
+
+FREE_FILE = "/data/modelos-gratis.json"
+SEL_FILE = "/data/seleccion-hermes.json"
+HERMES_CFG = "/hermes-config.yaml"
+DEFAULT_SEL = {"principal": "deepseek-v4-flash",
+               "respaldos": ["glm-5.3-flash", "deepseek-v4.1-flash", "gpt-oss-120b",
+                             "qwen3-235b-instruct", "gemma-4-e4b", "mistral-nemo"]}
+
+def free_models():
+    try:
+        data = json.load(open(FREE_FILE))
+    except Exception:
+        return [], None
+    found = {}
+    for peer in data.get("peers", []):
+        for prov, pricing in (peer.get("providerPricing") or {}).items():
+            for name, price in (pricing.get("services") or {}).items():
+                if not isinstance(price, dict):
+                    continue
+                i = price.get("inputUsdPerMillion", price.get("i"))
+                o = price.get("outputUsdPerMillion", price.get("o"))
+                bad=("staker","video","image","audio","tts","stt","embed","flux","seedance","happy","wan-","wan/")
+                chat=("deepseek","glm-","gpt-oss","qwen","gemma","llama","mistral","minimax-m","mimo","intellect")
+                if i == 0 and o == 0 and name.lower().startswith(chat) and not any(b in name.lower() for b in bad):
+                    found.setdefault(name, peer.get("displayName") or prov)
+    models = [{"modelo": k, "proveedor": v} for k, v in sorted(found.items())]
+    mtime = os.path.getmtime(FREE_FILE)
+    import datetime
+    when = datetime.datetime.fromtimestamp(mtime).strftime("%H:%M")
+    return models, when
+
+def selection():
+    try:
+        return json.load(open(SEL_FILE))
+    except Exception:
+        return DEFAULT_SEL
+
+def call(path, data=None):
+    req = urllib.request.Request("http://127.0.0.1:8377" + path,
+        data=json.dumps(data).encode() if data else None,
+        headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        return json.loads(r.read())
+
+def apply_hermes(sel):
+    text = open(HERMES_CFG).read()
+    shutil.copy(HERMES_CFG, HERMES_CFG + ".antes-ui")
+    text = re.sub(r'(?m)^(\s*default:\s*)"[^"]*"', r'\1"' + sel["principal"] + '"', text, count=1)
+    block = "fallback_providers:\n" + "".join(
+        f'- provider: custom\n  model: {m}\n  base_url: http://127.0.0.1:8377/v1\n'
+        for m in sel["respaldos"])
+    pat = r"(?m)^fallback_providers:\n(?:\s*- provider:.*\n(?:\s+.*\n)*)*"
+    if re.search(pat, text):
+        text = re.sub(pat, block, text, count=1)
+    else:
+        text = text.rstrip() + "\n" + block
+    open(HERMES_CFG, "w").write(text)
+    json.dump(sel, open(SEL_FILE, "w"))
+
+class H(BaseHTTPRequestHandler):
+    def send_json(self, obj, code=200):
+        body = json.dumps(obj).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers(); self.wfile.write(body)
+    def do_GET(self):
+        if self.path == "/api/modelos":
+            models, when = free_models()
+            try:
+                call("/v1/models"); ok = True
+            except Exception:
+                ok = False
+            self.send_json({"ok": ok, "modelos": models, "actualizado": when,
+                            "seleccion": selection()})
+            return
+        body = PAGE.encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers(); self.wfile.write(body)
+    def do_POST(self):
+        length = int(self.headers.get("Content-Length") or 0)
+        raw = self.rfile.read(length) if length else b"{}"
+        if self.path == "/api/aplicar":
+            try:
+                sel = json.loads(raw)
+                models, _ = free_models()
+                names = {m["modelo"] for m in models}
+                chosen = [sel["principal"]] + list(sel.get("respaldos") or [])
+                if len(sel.get("respaldos") or []) > 6:
+                    raise ValueError("maximo 6 respaldos")
+                if len(set(chosen)) != len(chosen):
+                    raise ValueError("modelos repetidos")
+                bad = [m for m in chosen if names and m not in names]
+                if bad:
+                    raise ValueError("no estan en la lista gratis: " + ", ".join(bad))
+                apply_hermes({"principal": sel["principal"],
+                              "respaldos": list(sel.get("respaldos") or [])})
+                self.send_json({"aplicado": True, "principal": sel["principal"],
+                                "respaldos": sel.get("respaldos") or [],
+                                "nota": "Hermes lee la nueva cadena; si no la toma al instante, reinicia solo Hermes desde su icono."})
+            except Exception as e:
+                self.send_json({"error": str(e)}, 400)
+            return
+        if self.path == "/api/probar":
+            try:
+                sel = selection()
+                d = call("/v1/chat/completions", {"model": sel["principal"],
+                    "messages": [{"role": "user", "content": "Responde solo ANTSEED_OK"}],
+                    "max_tokens": 20})
+                self.send_json({"respuesta": d["choices"][0]["message"]["content"],
+                                "modelo": d.get("model"),
+                                "costo_estimado": d.get("usage", {}).get("estimated_cost")})
+            except Exception as e:
+                self.send_json({"error": str(e)}, 502)
+            return
+        self.send_json({"error": "no"}, 404)
+    def log_message(self, *a):
+        pass
+
+HTTPServer(("0.0.0.0", 8378), H).serve_forever()

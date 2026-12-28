@@ -1,0 +1,44 @@
+# AntSeed para ZimaOS + Hermes
+
+App de ZimaOS/CasaOS para correr el comprador de [AntSeed](https://antseed.com) en tu homelab y usarlo desde [Hermes Agent](https://hermes-agent.nousresearch.com), solo con modelos gratis.
+
+## Qué hace
+
+- Corre `antseed buyer start` con topes de precio en **0 USD**: solo modelos gratis, sin fondear billetera.
+- Aparece como app en el panel de ZimaOS, con su icono, para reiniciarla o desinstalarla cuando quieras.
+- Interfaz web en el puerto **8378**: lista en vivo solo los modelos de chat gratis (precio 0 USD, refresco cada 1 hora), te deja elegir el modelo principal y hasta 6 respaldos, y los aplica a la configuración de Hermes.
+- Botón de prueba gratuita desde la interfaz.
+
+La API de AntSeed queda en `127.0.0.1:8377`, solo local. Hermes debe correr en red host para alcanzarla.
+
+## Instalación automatizada
+
+En la terminal de tu ZimaBoard (SSH o terminal web):
+
+```sh
+git clone https://github.com/nicolight-copernight/antseed-zimaos-hermes.git
+cd antseed-zimaos-hermes
+sh instalar.sh
+```
+
+El script crea `/DATA/AppData/antseed`, copia la interfaz e instala la app con `casaos-cli`. No toca ninguna otra app.
+
+## Hermes
+
+1. Instalá Hermes Agent desde la tienda de ZimaOS.
+2. Poné la app Hermes en **red host** (ajustes de la app), para que alcance `127.0.0.1:8377`.
+3. En Hermes, proveedor `custom`, base URL `http://127.0.0.1:8377/v1`.
+4. Abrí la app AntSeed (puerto 8378), elegí principal y respaldos gratis, y tocá **Aplicar a Hermes**.
+
+## Archivos
+
+- `docker-compose.yml` — la app de ZimaOS (comprador + interfaz).
+- `ui.py` — interfaz web y aplicación de la selección a Hermes.
+- `instalar.sh` — instalación automatizada.
+
+## Notas
+
+- Algunos modelos «free» exigen staking de ANTS; la lista muestra precio 0, pero un proveedor puede rechazar sin staking. Probá con el botón antes de dejarlo como principal.
+- Sin garantía. Revisá el compose antes de instalarlo, como con cualquier app de tu homelab.
+
+Hecho en El Salvador por [Nicolight Copernight](https://nicolightcopernight.com).

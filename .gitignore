@@ -1,0 +1,10 @@
+.env
+*.env
+wallet.json
+*.key
+*.pem
+*secret*
+*credential*
+modelos-gratis.json
+seleccion-hermes.json
+__pycache__/
