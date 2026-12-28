@@ -1,4 +1,8 @@
+<p align="center"><img src="icon.png" width="128" alt="AntSeed"></p>
+
 # AntSeed para ZimaOS + Hermes
+
+![Interfaz web de AntSeed: modelos gratis, principal y respaldos](interfaz.png)
 
 App de ZimaOS/CasaOS para correr el comprador de [AntSeed](https://antseed.com) en tu homelab y usarlo desde [Hermes Agent](https://hermes-agent.nousresearch.com), solo con modelos gratis.
 
