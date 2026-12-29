@@ -32,7 +32,7 @@ table{width:100%;border-collapse:collapse}td,th{padding:8px;border-bottom:1px so
 <input id="notif-clave" placeholder="token o tema" style="padding:10px;border-radius:10px;width:200px">
 <button id="t-guardar-notif" onclick="guardarNotif()">Guardar y probar aviso</button>
 <pre id="salida">Sin cambios todavía.</pre>
-<p class="muted">API local 127.0.0.1:8377 · Interfaz 8378 · La lista se refresca sola cada 1 hora.</p>
+<p class="muted">API local 127.0.0.1:8377 · Interfaz 8378 · La lista se refresca sola cada 1 hora. · v1.2.2</p>
 </div><script>
 let modelos=[];
 const T={es:{sub:'Solo modelos gratis en vivo · topes 0 USD · elegí principal y hasta 6 respaldos para Hermes',estado:'Estado',principal:'Principal',respaldo:'Respaldo',modelo:'Modelo gratis',proveedor:'Proveedor',aplicar:'Aplicar a Hermes',probar:'Probar este modelo',probarTodos:'Probar todos los seleccionados',notif:'Notificaciones (opcional)',guardar:'Guardar y probar aviso'},
@@ -287,6 +287,7 @@ class H(BaseHTTPRequestHandler):
         body = json.dumps(obj).encode()
         self.send_response(code)
         self.send_header("Content-Type", "application/json")
+        self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers(); self.wfile.write(body)
     def do_GET(self):
@@ -304,6 +305,7 @@ class H(BaseHTTPRequestHandler):
         body = PAGE.encode()
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers(); self.wfile.write(body)
     def do_POST(self):
