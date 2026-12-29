@@ -91,10 +91,10 @@ async function probar(){let s=document.getElementById('salida');let m=document.g
  let r=await fetch('/api/probar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({modelo:m})});
  s.textContent=m+': '+JSON.stringify(await r.json(),null,2);}
 async function probarTodos(){let s=document.getElementById('salida');s.textContent='';
- for(let m of seleccionados()){s.textContent+='Probando '+m+'…\n';
+ for(let m of seleccionados()){s.textContent+='Probando '+m+'…\\n';
   try{let r=await fetch('/api/probar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({modelo:m})});
-   let d=await r.json();s.textContent+=m+': '+(d.respuesta?('OK · costo '+d.costo_estimado):('FALLA · '+(d.error||'sin respuesta')))+'\n';}
-  catch(e){s.textContent+=m+': FALLA · '+e+'\n';}}}
+   let d=await r.json();s.textContent+=m+': '+(d.respuesta?('OK · costo '+d.costo_estimado):('FALLA · '+(d.error||'sin respuesta')))+'\\n';}
+  catch(e){s.textContent+=m+': FALLA · '+e+'\\n';}}}
 async function mejores(){let s=document.getElementById('salida');
  s.textContent='Probando modelos gratis y midiendo velocidad… puede tardar unos minutos.';
  let r=await fetch('/api/mejores',{method:'POST'});let d=await r.json();
