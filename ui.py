@@ -24,7 +24,7 @@ table{width:100%;border-collapse:collapse}td,th{padding:8px;border-bottom:1px so
 <select id="probar-modelo" style="padding:12px;border-radius:10px;font-size:16px">__OPCIONES__</select>
 <button id="t-probar" onclick="probar()">Probar este modelo</button>
 <button id="t-probar-todos" onclick="probarTodos()">Probar todos los seleccionados</button>
-<div id="avisos"></div>
+<div id="avisos">__AVISOS__</div>
 <h3 id="t-notif">Notificaciones (opcional)</h3>
 <p class="muted">Gotify: URL de tu Gotify y su token. ntfy: URL del servidor y el tema como clave. Te avisamos si un modelo seleccionado deja de ofrecerse gratis.</p>
 <select id="notif-tipo" style="padding:10px;border-radius:10px"><option value="gotify">Gotify</option><option value="ntfy">ntfy</option></select>
@@ -270,8 +270,16 @@ def render_page():
         call("/v1/models", timeout=3); estado = "activo"
     except Exception:
         estado = "sin respuesta de AntSeed"
-    filas = models or [{"modelo": m, "proveedor": "preseleccionado"}
-                       for m in [sel.get("principal")] + list(sel.get("respaldos") or []) if m]
+    elegidos_todos = [m for m in [sel.get("principal")] + list(sel.get("respaldos") or []) if m]
+    en_lista = {m["modelo"] for m in models}
+    faltan = [m for m in elegidos_todos if models and m not in en_lista]
+    filas = list(models) + [{"modelo": m, "proveedor": "ya no se ofrece gratis"} for m in faltan]
+    if not filas:
+        filas = [{"modelo": m, "proveedor": "preseleccionado"} for m in elegidos_todos]
+    avisos = ""
+    if faltan:
+        avisos = ("<p style=\"color:#e0a458\">⚠ Ya no se ofrece gratis: "
+                  + html.escape(", ".join(faltan)) + ". Elegí otro y aplicá de nuevo.</p>")
     rows = ""
     for m in filas:
         nombre = html.escape(m["modelo"], quote=True)
@@ -289,6 +297,7 @@ def render_page():
     return (PAGE.replace("__ESTADO__", estado)
                 .replace("__ACTUALIZADO__", ("lista de " + when) if when else "")
                 .replace("__FILAS__", rows)
+                .replace("__AVISOS__", avisos)
                 .replace("__OPCIONES__", opciones))
 
 UI_USER = os.environ.get("ANTSEED_UI_USER", "antseed")
