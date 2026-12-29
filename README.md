@@ -27,6 +27,17 @@ sh instalar.sh
 
 El script crea `/DATA/AppData/antseed`, copia la interfaz e instala la app con `casaos-cli`. No toca ninguna otra app.
 
+## Docker puro (sin ZimaOS)
+
+También funciona con Docker y Docker Compose en cualquier Linux, porque la app son dos contenedores en red host. Solo hay que ajustar las rutas del `docker-compose.yml`:
+
+1. Cloná el repo y creá la carpeta de datos: `mkdir -p data && cp ui.py data/`
+2. En `docker-compose.yml`, cambiá `/DATA/AppData/antseed` por la ruta absoluta de tu carpeta `data`, y `/DATA/AppData/hermes/config.yaml` por la ruta del `config.yaml` de tu Hermes.
+3. Levantalo: `docker compose up -d`
+4. Interfaz en `http://localhost:8378/`, API de AntSeed en `127.0.0.1:8377`.
+
+El bloque `x-casaos` del compose es solo para ZimaOS; Docker lo ignora. Hermes también debe correr en red host para alcanzar la API local.
+
 ## Hermes
 
 1. Instalá Hermes Agent desde la tienda de ZimaOS.
