@@ -18,6 +18,6 @@ mkdir -p /DATA/AppData/antseed
 cp ui.py /DATA/AppData/antseed/ui.py
 casaos-cli app-management install -f docker-compose.yml --dry-run
 casaos-cli app-management install -f docker-compose.yml
-echo "AntSeed instalado. Interfaz: http://$(hostname -I | awk '{print $1}'):8378/"
+echo "AntSeed instalado. Interfaz: http://$(hostname -i | awk '{print $1}'):8378/"
 echo "Hermes debe estar en red host y apuntar a http://127.0.0.1:8377/v1"
 echo "La primera lista de modelos gratis tarda unos minutos en aparecer."

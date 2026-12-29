@@ -14,7 +14,7 @@ services:
     command:
       - sh
       - -c
-      - "if [ ! -x /data/.npm-global/bin/antseed ]; then npm install -g --prefix /data/.npm-global @antseed/cli@latest; fi; /data/.npm-global/bin/antseed --version; (while true; do /data/.npm-global/bin/antseed network browse --tag free --services --top 30 --json > /data/modelos-gratis.json.tmp 2>/dev/null && mv /data/modelos-gratis.json.tmp /data/modelos-gratis.json; sleep 3600; done) & exec /data/.npm-global/bin/antseed buyer start --max-input-usd-per-million 0 --max-output-usd-per-million 0"
+      - "if [ ! -x /data/.npm-global/bin/antseed ]; then npm install -g --prefix /data/.npm-global @antseed/cli@latest; fi; /data/.npm-global/bin/antseed --version; (while true; do /data/.npm-global/bin/antseed network browse --tag free --services --top 30 --json > /data/modelos-gratis.json.tmp 2>/dev/null && mv /data/modelos-gratis.json.tmp /data/modelos-gratis.json; if [ -f /data/modelos-gratis.json ]; then sleep 3600; else sleep 30; fi; done) & exec /data/.npm-global/bin/antseed buyer start --max-input-usd-per-million 0 --max-output-usd-per-million 0"
   antseed-ui:
     image: python:3-alpine
     container_name: antseed-ui
