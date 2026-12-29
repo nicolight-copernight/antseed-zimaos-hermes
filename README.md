@@ -1,5 +1,7 @@
 <p align="center"><img src="icon.png" width="128" alt="AntSeed"></p>
 
+🌐 **Español** · [English](README.en.md) · [简体中文](README.zh.md)
+
 # AntSeed para ZimaOS + Hermes
 
 ![Interfaz web de AntSeed: modelos gratis, principal y respaldos](interfaz.png)
@@ -77,4 +79,5 @@ Probado con **Hermes Agent v1.1.0 (2026.9.24)**, el paquete oficial de la tienda
 - Algunos modelos «free» exigen staking de ANTS; la lista muestra precio 0, pero un proveedor puede rechazar sin staking. Probá con el botón antes de dejarlo como principal.
 - Sin garantía. Revisá el compose antes de instalarlo, como con cualquier app de tu homelab.
 
-Hecho en El Salvador por [Nicolight Copernight](https://nicolightcopernight.com).
+Hecho con ❤️ por [Nicolight Copernight](https://nicolightcopernight.com).
+San Salvador, El Salvador

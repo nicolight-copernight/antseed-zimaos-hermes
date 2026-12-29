@@ -14,8 +14,9 @@ table{width:100%;border-collapse:collapse}td,th{padding:8px;border-bottom:1px so
 </style></head><body><div class="card">
 <img src="https://antseed.com/brand/downloads/antseed-ants-token.png" alt="AntSeed">
 <h1>AntSeed</h1>
-<select id="idioma" onchange="cambiarIdioma(this.value)" style="padding:8px;border-radius:10px;float:right">
-<option value="es">Español</option><option value="en">English</option></select><p class="muted" id="t-sub">Solo modelos gratis en vivo · topes 0 USD · elegí principal y hasta 6 respaldos para Hermes</p>
+<span style="float:right"><span title="Idioma / Language / 语言" style="font-size:20px;vertical-align:middle">🌐</span>
+<select id="idioma" onchange="cambiarIdioma(this.value)" style="padding:8px;border-radius:10px">
+<option value="es">Español</option><option value="en">English</option><option value="zh">简体中文</option></select></span><p class="muted" id="t-sub">Solo modelos gratis en vivo · topes 0 USD · elegí principal y hasta 6 respaldos para Hermes</p>
 <p><span id="t-estado">Estado</span>: <b id="estado" class="green">__ESTADO__</b> · <span id="actualizado" class="muted">__ACTUALIZADO__</span></p>
 <table><thead><tr><th id="t-principal">Principal</th><th id="t-respaldo">Respaldo</th><th id="t-modelo">Modelo gratis</th><th id="t-proveedor">Proveedor</th></tr></thead>
 <tbody id="modelos">__FILAS__</tbody></table>
@@ -26,23 +27,26 @@ table{width:100%;border-collapse:collapse}td,th{padding:8px;border-bottom:1px so
 <button id="t-probar-todos" onclick="probarTodos()">Probar todos los seleccionados</button>
 <div id="avisos">__AVISOS__</div>
 <h3 id="t-notif">Notificaciones (opcional)</h3>
-<p class="muted">Gotify: URL de tu Gotify y su token. ntfy: URL del servidor y el tema como clave. Te avisamos si un modelo seleccionado deja de ofrecerse gratis.</p>
+<p class="muted" id="t-notif-desc">Gotify: URL de tu Gotify y su token. ntfy: URL del servidor y el tema como clave. Te avisamos si un modelo seleccionado deja de ofrecerse gratis.</p>
 <select id="notif-tipo" style="padding:10px;border-radius:10px"><option value="gotify">Gotify</option><option value="ntfy">ntfy</option></select>
 <input id="notif-url" placeholder="http://192.168.1.10:6730" style="padding:10px;border-radius:10px;width:260px">
 <input id="notif-clave" placeholder="token o tema" style="padding:10px;border-radius:10px;width:200px">
 <button id="t-guardar-notif" onclick="guardarNotif()">Guardar y probar aviso</button>
 <pre id="salida">Sin cambios todavía.</pre>
 <p class="muted">API local 127.0.0.1:8377 · Interfaz 8378 · La lista se refresca sola cada 1 hora. · v1.2.2</p>
+<p class="muted" style="text-align:center;margin-top:28px">Hecho con ❤️ por Nicolight Copernight<br>San Salvador, El Salvador</p>
 </div><script>
 let modelos=[];
-const T={es:{sub:'Solo modelos gratis en vivo · topes 0 USD · elegí principal y hasta 6 respaldos para Hermes',estado:'Estado',principal:'Principal',respaldo:'Respaldo',modelo:'Modelo gratis',proveedor:'Proveedor',aplicar:'Aplicar a Hermes',probar:'Probar este modelo',probarTodos:'Probar todos los seleccionados',notif:'Notificaciones (opcional)',guardar:'Guardar y probar aviso'},
-en:{sub:'Free models only, live · 0 USD caps · pick a primary and up to 6 fallbacks for Hermes',estado:'Status',principal:'Primary',respaldo:'Fallback',modelo:'Free model',proveedor:'Provider',aplicar:'Apply to Hermes',probar:'Test this model',probarTodos:'Test all selected',notif:'Notifications (optional)',guardar:'Save and test notification'}};
+const T={es:{sub:'Solo modelos gratis en vivo · topes 0 USD · elegí principal y hasta 6 respaldos para Hermes',estado:'Estado',principal:'Principal',respaldo:'Respaldo',modelo:'Modelo gratis',proveedor:'Proveedor',aplicar:'Aplicar a Hermes',mejores:'Elegir los mejores automáticamente',probar:'Probar este modelo',probarTodos:'Probar todos los seleccionados',notif:'Notificaciones (opcional)',notifDesc:'Gotify: URL de tu Gotify y su token. ntfy: URL del servidor y el tema como clave. Te avisamos si un modelo seleccionado deja de ofrecerse gratis.',guardar:'Guardar y probar aviso'},
+en:{sub:'Free models only, live · 0 USD caps · pick a primary and up to 6 fallbacks for Hermes',estado:'Status',principal:'Primary',respaldo:'Fallback',modelo:'Free model',proveedor:'Provider',aplicar:'Apply to Hermes',mejores:'Pick the best automatically',probar:'Test this model',probarTodos:'Test all selected',notif:'Notifications (optional)',notifDesc:'Gotify: your Gotify URL and its token. ntfy: server URL and the topic as the key. We notify you if a selected model stops being offered for free.',guardar:'Save and test notification'},
+zh:{sub:'仅实时免费模型 · 上限 0 美元 · 为 Hermes 选择一个主模型和最多 6 个备用模型',estado:'状态',principal:'主模型',respaldo:'备用',modelo:'免费模型',proveedor:'提供者',aplicar:'应用到 Hermes',mejores:'自动选择最佳模型',probar:'测试此模型',probarTodos:'测试所有已选模型',notif:'通知（可选）',notifDesc:'Gotify：你的 Gotify 地址及其令牌。ntfy：服务器地址，并以主题作为密钥。如果已选模型不再免费提供，我们会通知你。',guardar:'保存并测试通知'}};
 async function cambiarIdioma(l){let t=T[l];document.getElementById('t-sub').textContent=t.sub;
 document.getElementById('t-estado').textContent=t.estado;document.getElementById('t-principal').textContent=t.principal;
 document.getElementById('t-respaldo').textContent=t.respaldo;document.getElementById('t-modelo').textContent=t.modelo;
 document.getElementById('t-proveedor').textContent=t.proveedor;document.getElementById('t-aplicar').textContent=t.aplicar;
 document.getElementById('t-probar').textContent=t.probar;document.getElementById('t-probar-todos').textContent=t.probarTodos;
 document.getElementById('t-notif').textContent=t.notif;document.getElementById('t-guardar-notif').textContent=t.guardar;
+document.getElementById('t-mejores').textContent=t.mejores;document.getElementById('t-notif-desc').textContent=t.notifDesc;
 await fetch('/api/idioma',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({idioma:l})});}
 async function cargar(){
  try{
