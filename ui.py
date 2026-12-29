@@ -1,4 +1,4 @@
-import base64, hmac, json, os, re, shutil, threading, time, urllib.request, urllib.parse
+import base64, hmac, html, json, os, re, shutil, threading, time, urllib.request, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PAGE = """<!doctype html><html lang="es"><head><meta charset="utf-8">
@@ -16,9 +16,9 @@ table{width:100%;border-collapse:collapse}td,th{padding:8px;border-bottom:1px so
 <h1>AntSeed</h1>
 <select id="idioma" onchange="cambiarIdioma(this.value)" style="padding:8px;border-radius:10px;float:right">
 <option value="es">Español</option><option value="en">English</option></select><p class="muted" id="t-sub">Solo modelos gratis en vivo · topes 0 USD · elegí principal y hasta 6 respaldos para Hermes</p>
-<p><span id="t-estado">Estado</span>: <b id="estado" class="green">revisando…</b> · <span id="actualizado" class="muted"></span></p>
+<p><span id="t-estado">Estado</span>: <b id="estado" class="green">__ESTADO__</b> · <span id="actualizado" class="muted">__ACTUALIZADO__</span></p>
 <table><thead><tr><th id="t-principal">Principal</th><th id="t-respaldo">Respaldo</th><th id="t-modelo">Modelo gratis</th><th id="t-proveedor">Proveedor</th></tr></thead>
-<tbody id="modelos"><tr><td colspan="4">Cargando modelos gratis…</td></tr></tbody></table>
+<tbody id="modelos">__FILAS__</tbody></table>
 <button id="t-aplicar" onclick="aplicar()">Aplicar a Hermes</button>
 <button id="t-mejores" onclick="mejores()">Elegir los mejores automáticamente</button>
 <select id="probar-modelo" style="padding:12px;border-radius:10px;font-size:16px"></select>
@@ -263,6 +263,30 @@ def initial_pick():
             return
         time.sleep(30)
 
+def render_page():
+    models, when = free_models()
+    sel = selection()
+    try:
+        call("/v1/models", timeout=3); estado = "activo"
+    except Exception:
+        estado = "sin respuesta de AntSeed"
+    filas = models or [{"modelo": m, "proveedor": "preseleccionado"}
+                       for m in [sel.get("principal")] + list(sel.get("respaldos") or []) if m]
+    rows = ""
+    for m in filas:
+        nombre = html.escape(m["modelo"], quote=True)
+        rows += ("<tr><td><input type=\"radio\" name=\"principal\" value=\"" + nombre + "\""
+                 + (" checked" if sel.get("principal") == m["modelo"] else "") + "></td>"
+                 "<td><input type=\"checkbox\" class=\"respaldo\" value=\"" + nombre + "\""
+                 + (" checked" if m["modelo"] in (sel.get("respaldos") or []) else "") + "></td>"
+                 "<td>" + html.escape(m["modelo"]) + "</td>"
+                 "<td class=\"muted\">" + html.escape(str(m.get("proveedor") or "")) + "</td></tr>")
+    if not rows:
+        rows = "<tr><td colspan=\"4\">No hay modelos gratis en la lista todavía. Esperá el refresco.</td></tr>"
+    return (PAGE.replace("__ESTADO__", estado)
+                .replace("__ACTUALIZADO__", ("lista de " + when) if when else "")
+                .replace("__FILAS__", rows))
+
 UI_USER = os.environ.get("ANTSEED_UI_USER", "antseed")
 UI_PASS = os.environ.get("ANTSEED_UI_PASS", "cambiar-esta-clave")
 
@@ -302,7 +326,7 @@ class H(BaseHTTPRequestHandler):
             self.send_json({"ok": ok, "modelos": models, "actualizado": when,
                             "seleccion": selection()})
             return
-        body = PAGE.encode()
+        body = render_page().encode()
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Cache-Control", "no-store")
@@ -378,8 +402,9 @@ class H(BaseHTTPRequestHandler):
                 self.send_json({"error": str(e)}, 502)
             return
         self.send_json({"error": "no"}, 404)
-    def log_message(self, *a):
-        pass
+    def log_message(self, fmt, *args):
+        print(time.strftime("%H:%M:%S"), self.client_address[0], fmt % args,
+              self.headers.get("User-Agent", "")[:60], flush=True)
 
 threading.Thread(target=watch_models, daemon=True).start()
 threading.Thread(target=initial_pick, daemon=True).start()
