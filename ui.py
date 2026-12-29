@@ -21,7 +21,7 @@ table{width:100%;border-collapse:collapse}td,th{padding:8px;border-bottom:1px so
 <tbody id="modelos">__FILAS__</tbody></table>
 <button id="t-aplicar" onclick="aplicar()">Aplicar a Hermes</button>
 <button id="t-mejores" onclick="mejores()">Elegir los mejores automáticamente</button>
-<select id="probar-modelo" style="padding:12px;border-radius:10px;font-size:16px"></select>
+<select id="probar-modelo" style="padding:12px;border-radius:10px;font-size:16px">__OPCIONES__</select>
 <button id="t-probar" onclick="probar()">Probar este modelo</button>
 <button id="t-probar-todos" onclick="probarTodos()">Probar todos los seleccionados</button>
 <div id="avisos"></div>
@@ -103,7 +103,7 @@ async function guardarNotif(){let s=document.getElementById('salida');
  let body={tipo:document.getElementById('notif-tipo').value,url:document.getElementById('notif-url').value,clave:document.getElementById('notif-clave').value};
  let r=await fetch('/api/notificaciones',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
  s.textContent=JSON.stringify(await r.json(),null,2);}
-cargar().then(refrescarDesplegable);
+refrescarDesplegable();cargar().then(refrescarDesplegable);
 </script></body></html>"""
 
 FREE_FILE = "/data/modelos-gratis.json"
@@ -283,9 +283,13 @@ def render_page():
                  "<td class=\"muted\">" + html.escape(str(m.get("proveedor") or "")) + "</td></tr>")
     if not rows:
         rows = "<tr><td colspan=\"4\">No hay modelos gratis en la lista todavía. Esperá el refresco.</td></tr>"
+    elegidos = [m for m in [sel.get("principal")] + list(sel.get("respaldos") or []) if m]
+    opciones = "".join("<option value=\"" + html.escape(m, quote=True) + "\">"
+                       + html.escape(m) + "</option>" for m in dict.fromkeys(elegidos))
     return (PAGE.replace("__ESTADO__", estado)
                 .replace("__ACTUALIZADO__", ("lista de " + when) if when else "")
-                .replace("__FILAS__", rows))
+                .replace("__FILAS__", rows)
+                .replace("__OPCIONES__", opciones))
 
 UI_USER = os.environ.get("ANTSEED_UI_USER", "antseed")
 UI_PASS = os.environ.get("ANTSEED_UI_PASS", "cambiar-esta-clave")
