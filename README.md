@@ -27,6 +27,11 @@ sh instalar.sh
 
 El script crea `/DATA/AppData/antseed`, copia la interfaz e instala la app con `casaos-cli`. No toca ninguna otra app.
 
+## Artículo y guía manual
+
+- Artículo paso a paso para quien no sabe nada de servidores: [Modelos de inteligencia artificial gratis en tu casa, sin meter un dólar](https://nicolightcopernight.com/ia-gratis-en-tu-casa-antseed-zimaboard/).
+- ¿Preferís hacer el proceso a mano, sin esta app? Seguí la guía manual anterior: [Modelos de IA «ilimitados» y gratis para tu agente Hermes, con AntSeed y un ZimaBoard](https://nicolightcopernight.com/hermes-antseed-18/).
+
 ## Usuario y contraseña de la interfaz
 
 La interfaz web (puerto 8378) pide usuario y contraseña. Los valores por defecto están en el `docker-compose.yml`, en el servicio `antseed-ui`:

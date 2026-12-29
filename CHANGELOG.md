@@ -1,5 +1,9 @@
 # Historial de versiones
 
+## 1.2.1 — 2026-12-28
+
+- Enlaces al artículo paso a paso y a la guía manual para quien prefiera hacerlo a mano.
+
 ## 1.2.0 — 2026-12-28
 
 - La interfaz web pide usuario y contraseña (autenticación básica). Valores por defecto en el YAML (`ANTSEED_UI_USER` / `ANTSEED_UI_PASS`), cambiables en los ajustes de la app.
