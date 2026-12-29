@@ -19,6 +19,7 @@ table{width:100%;border-collapse:collapse}td,th{padding:8px;border-bottom:1px so
 <table><thead><tr><th id="t-principal">Principal</th><th id="t-respaldo">Respaldo</th><th id="t-modelo">Modelo gratis</th><th id="t-proveedor">Proveedor</th></tr></thead>
 <tbody id="modelos"><tr><td colspan="4">Cargando modelos gratis…</td></tr></tbody></table>
 <button id="t-aplicar" onclick="aplicar()">Aplicar a Hermes</button>
+<button id="t-mejores" onclick="mejores()">Elegir los mejores automáticamente</button>
 <select id="probar-modelo" style="padding:12px;border-radius:10px;font-size:16px"></select>
 <button id="t-probar" onclick="probar()">Probar este modelo</button>
 <button id="t-probar-todos" onclick="probarTodos()">Probar todos los seleccionados</button>
@@ -84,6 +85,10 @@ async function probarTodos(){let s=document.getElementById('salida');s.textConte
   try{let r=await fetch('/api/probar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({modelo:m})});
    let d=await r.json();s.textContent+=m+': '+(d.respuesta?('OK · costo '+d.costo_estimado):('FALLA · '+(d.error||'sin respuesta')))+'\n';}
   catch(e){s.textContent+=m+': FALLA · '+e+'\n';}}}
+async function mejores(){let s=document.getElementById('salida');
+ s.textContent='Probando modelos gratis y midiendo velocidad… puede tardar unos minutos.';
+ let r=await fetch('/api/mejores',{method:'POST'});let d=await r.json();
+ s.textContent=JSON.stringify(d,null,2);cargar().then(refrescarDesplegable);}
 async function guardarNotif(){let s=document.getElementById('salida');
  let body={tipo:document.getElementById('notif-tipo').value,url:document.getElementById('notif-url').value,clave:document.getElementById('notif-clave').value};
  let r=await fetch('/api/notificaciones',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
@@ -196,6 +201,54 @@ def watch_models():
         except Exception:
             pass
 
+def pick_best():
+    models, _ = free_models()
+    results = []
+    def test(name):
+        start = time.time()
+        try:
+            req = urllib.request.Request("http://127.0.0.1:8377/v1/chat/completions",
+                data=json.dumps({"model": name, "messages": [{"role": "user", "content": "Responde solo OK"}], "max_tokens": 5}).encode(),
+                headers={"Content-Type": "application/json"})
+            with urllib.request.urlopen(req, timeout=25) as r:
+                d = json.loads(r.read())
+            cost = (d.get("usage") or {}).get("estimated_cost")
+            if cost not in (0, 0.0, None):
+                return
+            results.append((round(time.time() - start, 1), name))
+        except Exception:
+            pass
+    threads = []
+    for m in models:
+        t = threading.Thread(target=test, args=(m["modelo"],))
+        t.start(); threads.append(t)
+        if len(threads) >= 5:
+            for x in threads: x.join()
+            threads = []
+    for x in threads: x.join()
+    results.sort()
+    chosen = [name for _, name in results[:7]]
+    if not chosen:
+        raise ValueError("ningun modelo gratis respondio")
+    sel = {"principal": chosen[0], "respaldos": chosen[1:]}
+    apply_hermes(sel)
+    return {"principal": sel["principal"], "respaldos": sel["respaldos"],
+            "tiempos_segundos": {name: secs for secs, name in results[:7]}}
+
+def initial_pick():
+    # Solo en instalacion inicial: si aun no hay seleccion guardada.
+    for _ in range(60):
+        if os.path.exists(SEL_FILE):
+            return
+        models, _ = free_models()
+        if models:
+            try:
+                pick_best()
+            except Exception:
+                pass
+            return
+        time.sleep(30)
+
 class H(BaseHTTPRequestHandler):
     def send_json(self, obj, code=200):
         body = json.dumps(obj).encode()
@@ -242,6 +295,12 @@ class H(BaseHTTPRequestHandler):
             except Exception as e:
                 self.send_json({"error": str(e)}, 400)
             return
+        if self.path == "/api/mejores":
+            try:
+                self.send_json(pick_best())
+            except Exception as e:
+                self.send_json({"error": str(e)}, 502)
+            return
         if self.path == "/api/idioma":
             try:
                 lang = json.loads(raw).get("idioma")
@@ -281,4 +340,5 @@ class H(BaseHTTPRequestHandler):
         pass
 
 threading.Thread(target=watch_models, daemon=True).start()
+threading.Thread(target=initial_pick, daemon=True).start()
 HTTPServer(("0.0.0.0", 8378), H).serve_forever()

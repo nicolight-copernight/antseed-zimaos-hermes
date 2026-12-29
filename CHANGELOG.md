@@ -1,0 +1,14 @@
+# Historial de versiones
+
+## 1.1.0 — 2026-12-28
+- Elección automática de los mejores modelos gratis en la instalación inicial y con botón.
+- Selector español/inglés en interfaz y notificaciones.
+- Notificaciones opcionales Gotify/ntfy si un modelo deja de ofrecerse gratis.
+- Desplegable para probar cualquier modelo seleccionado y aviso si ya no se ofrece.
+- Instrucciones para Docker puro.
+
+## 1.0.0 — 2026-12-28
+- App de ZimaOS con icono e interfaz web en el puerto 8378.
+- Lista solo modelos gratis, refresco cada 1 hora.
+- Elegir principal y hasta 6 respaldos y aplicarlos a Hermes.
+- Instalador automatizado con verificaciones previas.
