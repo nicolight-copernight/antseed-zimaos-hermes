@@ -1,4 +1,4 @@
-import json, os, re, shutil, urllib.request
+import json, os, re, shutil, threading, time, urllib.request, urllib.parse
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 PAGE = """<!doctype html><html lang="es"><head><meta charset="utf-8">
@@ -21,6 +21,12 @@ table{width:100%;border-collapse:collapse}td,th{padding:8px;border-bottom:1px so
 <button onclick="probar()">Probar este modelo</button>
 <button onclick="probarTodos()">Probar todos los seleccionados</button>
 <div id="avisos"></div>
+<h3>Notificaciones (opcional)</h3>
+<p class="muted">Gotify: URL de tu Gotify y su token. ntfy: URL del servidor y el tema como clave. Te avisamos si un modelo seleccionado deja de ofrecerse gratis.</p>
+<select id="notif-tipo" style="padding:10px;border-radius:10px"><option value="gotify">Gotify</option><option value="ntfy">ntfy</option></select>
+<input id="notif-url" placeholder="http://192.168.1.10:6730" style="padding:10px;border-radius:10px;width:260px">
+<input id="notif-clave" placeholder="token o tema" style="padding:10px;border-radius:10px;width:200px">
+<button onclick="guardarNotif()">Guardar y probar aviso</button>
 <pre id="salida">Sin cambios todavía.</pre>
 <p class="muted">API local 127.0.0.1:8377 · Interfaz 8378 · La lista se refresca sola cada 1 hora.</p>
 </div><script>
@@ -67,6 +73,10 @@ async function probarTodos(){let s=document.getElementById('salida');s.textConte
   try{let r=await fetch('/api/probar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({modelo:m})});
    let d=await r.json();s.textContent+=m+': '+(d.respuesta?('OK · costo '+d.costo_estimado):('FALLA · '+(d.error||'sin respuesta')))+'\n';}
   catch(e){s.textContent+=m+': FALLA · '+e+'\n';}}}
+async function guardarNotif(){let s=document.getElementById('salida');
+ let body={tipo:document.getElementById('notif-tipo').value,url:document.getElementById('notif-url').value,clave:document.getElementById('notif-clave').value};
+ let r=await fetch('/api/notificaciones',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+ s.textContent=JSON.stringify(await r.json(),null,2);}
 cargar().then(refrescarDesplegable);
 </script></body></html>"""
 
@@ -128,6 +138,43 @@ def apply_hermes(sel):
     open(HERMES_CFG, "w").write(text)
     json.dump(sel, open(SEL_FILE, "w"))
 
+NOTIF_FILE = "/data/notificaciones.json"
+def notify(title, message):
+    try:
+        cfg = json.load(open(NOTIF_FILE))
+    except Exception:
+        return False
+    try:
+        if cfg.get("tipo") == "ntfy":
+            req = urllib.request.Request(cfg["url"].rstrip("/") + "/" + urllib.parse.quote(cfg["clave"]),
+                data=message.encode(), headers={"Title": title})
+        else:
+            req = urllib.request.Request(cfg["url"].rstrip("/") + "/message?token=" + urllib.parse.quote(cfg["clave"]),
+                data=json.dumps({"title": title, "message": message, "priority": 5}).encode(),
+                headers={"Content-Type": "application/json"})
+        urllib.request.urlopen(req, timeout=15).read()
+        return True
+    except Exception:
+        return False
+
+def watch_models():
+    warned = set()
+    while True:
+        time.sleep(3600)
+        try:
+            models, _ = free_models()
+            names = {m["modelo"] for m in models}
+            sel = selection()
+            chosen = [sel["principal"]] + list(sel.get("respaldos") or [])
+            missing = [m for m in chosen if names and m not in names and m not in warned]
+            if missing:
+                notify("AntSeed: modelo ya no gratis",
+                       "Ya no se ofrece gratis: " + ", ".join(missing) + ". Elegi otro en la interfaz de AntSeed.")
+                warned.update(missing)
+            warned.intersection_update(chosen)
+        except Exception:
+            pass
+
 class H(BaseHTTPRequestHandler):
     def send_json(self, obj, code=200):
         body = json.dumps(obj).encode()
@@ -174,6 +221,17 @@ class H(BaseHTTPRequestHandler):
             except Exception as e:
                 self.send_json({"error": str(e)}, 400)
             return
+        if self.path == "/api/notificaciones":
+            try:
+                cfg = json.loads(raw)
+                if cfg.get("tipo") not in ("gotify", "ntfy") or not cfg.get("url") or not cfg.get("clave"):
+                    raise ValueError("faltan tipo, URL o clave")
+                json.dump(cfg, open(NOTIF_FILE, "w"))
+                ok = notify("AntSeed", "Notificaciones activas. Te avisare si un modelo deja de ofrecerse gratis.")
+                self.send_json({"guardado": True, "aviso_de_prueba": ok})
+            except Exception as e:
+                self.send_json({"error": str(e)}, 400)
+            return
         if self.path == "/api/probar":
             try:
                 sel = selection()
@@ -191,4 +249,5 @@ class H(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
+threading.Thread(target=watch_models, daemon=True).start()
 HTTPServer(("0.0.0.0", 8378), H).serve_forever()
