@@ -12,25 +12,36 @@ pre{background:#0f1312;border-radius:10px;padding:14px;white-space:pre-wrap;word
 table{width:100%;border-collapse:collapse}td,th{padding:8px;border-bottom:1px solid #2a322e;text-align:left}
 </style></head><body><div class="card">
 <img src="https://antseed.com/brand/downloads/antseed-ants-token.png" alt="AntSeed">
-<h1>AntSeed</h1><p class="muted">Solo modelos gratis en vivo · topes 0 USD · elegí principal y hasta 6 respaldos para Hermes</p>
-<p>Estado: <b id="estado" class="green">revisando…</b> · <span id="actualizado" class="muted"></span></p>
-<table><thead><tr><th>Principal</th><th>Respaldo</th><th>Modelo gratis</th><th>Proveedor</th></tr></thead>
+<h1>AntSeed</h1>
+<select id="idioma" onchange="cambiarIdioma(this.value)" style="padding:8px;border-radius:10px;float:right">
+<option value="es">Español</option><option value="en">English</option></select><p class="muted" id="t-sub">Solo modelos gratis en vivo · topes 0 USD · elegí principal y hasta 6 respaldos para Hermes</p>
+<p><span id="t-estado">Estado</span>: <b id="estado" class="green">revisando…</b> · <span id="actualizado" class="muted"></span></p>
+<table><thead><tr><th id="t-principal">Principal</th><th id="t-respaldo">Respaldo</th><th id="t-modelo">Modelo gratis</th><th id="t-proveedor">Proveedor</th></tr></thead>
 <tbody id="modelos"><tr><td colspan="4">Cargando modelos gratis…</td></tr></tbody></table>
-<button onclick="aplicar()">Aplicar a Hermes</button>
+<button id="t-aplicar" onclick="aplicar()">Aplicar a Hermes</button>
 <select id="probar-modelo" style="padding:12px;border-radius:10px;font-size:16px"></select>
-<button onclick="probar()">Probar este modelo</button>
-<button onclick="probarTodos()">Probar todos los seleccionados</button>
+<button id="t-probar" onclick="probar()">Probar este modelo</button>
+<button id="t-probar-todos" onclick="probarTodos()">Probar todos los seleccionados</button>
 <div id="avisos"></div>
-<h3>Notificaciones (opcional)</h3>
+<h3 id="t-notif">Notificaciones (opcional)</h3>
 <p class="muted">Gotify: URL de tu Gotify y su token. ntfy: URL del servidor y el tema como clave. Te avisamos si un modelo seleccionado deja de ofrecerse gratis.</p>
 <select id="notif-tipo" style="padding:10px;border-radius:10px"><option value="gotify">Gotify</option><option value="ntfy">ntfy</option></select>
 <input id="notif-url" placeholder="http://192.168.1.10:6730" style="padding:10px;border-radius:10px;width:260px">
 <input id="notif-clave" placeholder="token o tema" style="padding:10px;border-radius:10px;width:200px">
-<button onclick="guardarNotif()">Guardar y probar aviso</button>
+<button id="t-guardar-notif" onclick="guardarNotif()">Guardar y probar aviso</button>
 <pre id="salida">Sin cambios todavía.</pre>
 <p class="muted">API local 127.0.0.1:8377 · Interfaz 8378 · La lista se refresca sola cada 1 hora.</p>
 </div><script>
 let modelos=[];
+const T={es:{sub:'Solo modelos gratis en vivo · topes 0 USD · elegí principal y hasta 6 respaldos para Hermes',estado:'Estado',principal:'Principal',respaldo:'Respaldo',modelo:'Modelo gratis',proveedor:'Proveedor',aplicar:'Aplicar a Hermes',probar:'Probar este modelo',probarTodos:'Probar todos los seleccionados',notif:'Notificaciones (opcional)',guardar:'Guardar y probar aviso'},
+en:{sub:'Free models only, live · 0 USD caps · pick a primary and up to 6 fallbacks for Hermes',estado:'Status',principal:'Primary',respaldo:'Fallback',modelo:'Free model',proveedor:'Provider',aplicar:'Apply to Hermes',probar:'Test this model',probarTodos:'Test all selected',notif:'Notifications (optional)',guardar:'Save and test notification'}};
+async function cambiarIdioma(l){let t=T[l];document.getElementById('t-sub').textContent=t.sub;
+document.getElementById('t-estado').textContent=t.estado;document.getElementById('t-principal').textContent=t.principal;
+document.getElementById('t-respaldo').textContent=t.respaldo;document.getElementById('t-modelo').textContent=t.modelo;
+document.getElementById('t-proveedor').textContent=t.proveedor;document.getElementById('t-aplicar').textContent=t.aplicar;
+document.getElementById('t-probar').textContent=t.probar;document.getElementById('t-probar-todos').textContent=t.probarTodos;
+document.getElementById('t-notif').textContent=t.notif;document.getElementById('t-guardar-notif').textContent=t.guardar;
+await fetch('/api/idioma',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({idioma:l})});}
 async function cargar(){
  let r=await fetch('/api/modelos');let d=await r.json();modelos=d.modelos||[];
  document.getElementById('estado').textContent=d.ok?'activo':'sin respuesta';
@@ -139,6 +150,12 @@ def apply_hermes(sel):
     json.dump(sel, open(SEL_FILE, "w"))
 
 NOTIF_FILE = "/data/notificaciones.json"
+def lang():
+    try:
+        return json.load(open("/data/idioma.json")).get("idioma", "es")
+    except Exception:
+        return "es"
+
 def notify(title, message):
     try:
         cfg = json.load(open(NOTIF_FILE))
@@ -168,8 +185,12 @@ def watch_models():
             chosen = [sel["principal"]] + list(sel.get("respaldos") or [])
             missing = [m for m in chosen if names and m not in names and m not in warned]
             if missing:
-                notify("AntSeed: modelo ya no gratis",
-                       "Ya no se ofrece gratis: " + ", ".join(missing) + ". Elegi otro en la interfaz de AntSeed.")
+                if lang() == "en":
+                    notify("AntSeed: model no longer free",
+                           "No longer offered free: " + ", ".join(missing) + ". Pick another one in the AntSeed interface.")
+                else:
+                    notify("AntSeed: modelo ya no gratis",
+                           "Ya no se ofrece gratis: " + ", ".join(missing) + ". Elegi otro en la interfaz de AntSeed.")
                 warned.update(missing)
             warned.intersection_update(chosen)
         except Exception:
@@ -221,13 +242,23 @@ class H(BaseHTTPRequestHandler):
             except Exception as e:
                 self.send_json({"error": str(e)}, 400)
             return
+        if self.path == "/api/idioma":
+            try:
+                lang = json.loads(raw).get("idioma")
+                if lang not in ("es", "en"):
+                    raise ValueError("idioma")
+                json.dump({"idioma": lang}, open("/data/idioma.json", "w"))
+                self.send_json({"idioma": lang})
+            except Exception as e:
+                self.send_json({"error": str(e)}, 400)
+            return
         if self.path == "/api/notificaciones":
             try:
                 cfg = json.loads(raw)
                 if cfg.get("tipo") not in ("gotify", "ntfy") or not cfg.get("url") or not cfg.get("clave"):
                     raise ValueError("faltan tipo, URL o clave")
                 json.dump(cfg, open(NOTIF_FILE, "w"))
-                ok = notify("AntSeed", "Notificaciones activas. Te avisare si un modelo deja de ofrecerse gratis.")
+                ok = notify("AntSeed", "Notifications on. I will warn you if a model stops being offered free." if lang() == "en" else "Notificaciones activas. Te avisare si un modelo deja de ofrecerse gratis.")
                 self.send_json({"guardado": True, "aviso_de_prueba": ok})
             except Exception as e:
                 self.send_json({"error": str(e)}, 400)
