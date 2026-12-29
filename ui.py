@@ -185,9 +185,9 @@ def notify(title, message):
             req = urllib.request.Request(cfg["url"].rstrip("/") + "/" + urllib.parse.quote(cfg["clave"]),
                 data=message.encode(), headers={"Title": title})
         else:
-            req = urllib.request.Request(cfg["url"].rstrip("/") + "/message?token=" + urllib.parse.quote(cfg["clave"]),
+            req = urllib.request.Request(cfg["url"].rstrip("/") + "/message",
                 data=json.dumps({"title": title, "message": message, "priority": 5}).encode(),
-                headers={"Content-Type": "application/json"})
+                headers={"Content-Type": "application/json", "X-Gotify-Key": cfg["clave"]})
         with urllib.request.urlopen(req, timeout=15) as r:
             return True, "HTTP " + str(r.status)
     except Exception as e:
