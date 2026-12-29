@@ -17,7 +17,10 @@ table{width:100%;border-collapse:collapse}td,th{padding:8px;border-bottom:1px so
 <table><thead><tr><th>Principal</th><th>Respaldo</th><th>Modelo gratis</th><th>Proveedor</th></tr></thead>
 <tbody id="modelos"><tr><td colspan="4">Cargando modelos gratis…</td></tr></tbody></table>
 <button onclick="aplicar()">Aplicar a Hermes</button>
-<button onclick="probar()">Probar principal gratis</button>
+<select id="probar-modelo" style="padding:12px;border-radius:10px;font-size:16px"></select>
+<button onclick="probar()">Probar este modelo</button>
+<button onclick="probarTodos()">Probar todos los seleccionados</button>
+<div id="avisos"></div>
 <pre id="salida">Sin cambios todavía.</pre>
 <p class="muted">API local 127.0.0.1:8377 · Interfaz 8378 · La lista se refresca sola cada 1 hora.</p>
 </div><script>
@@ -46,9 +49,25 @@ async function aplicar(){
   body:JSON.stringify({principal:p.value,respaldos:resp})});
  s.textContent=JSON.stringify(await r.json(),null,2);
 }
-async function probar(){let s=document.getElementById('salida');s.textContent='Probando…';
- let r=await fetch('/api/probar',{method:'POST'});s.textContent=JSON.stringify(await r.json(),null,2);}
-cargar();
+function seleccionados(){let p=document.querySelector('input[name=principal]:checked');
+ let resp=[...document.querySelectorAll('.respaldo:checked')].map(x=>x.value);
+ return [...new Set([...(p?[p.value]:[]),...resp])];}
+function refrescarDesplegable(){let sel=document.getElementById('probar-modelo');let prev=sel.value;
+ sel.innerHTML='';seleccionados().forEach(m=>{let o=document.createElement('option');o.value=m;o.textContent=m;sel.appendChild(o);});
+ if(prev)sel.value=prev;
+ let nombres=modelos.map(m=>m.modelo);let faltan=seleccionados().filter(m=>nombres.length&&!nombres.includes(m));
+ document.getElementById('avisos').innerHTML=faltan.length?('<p style="color:#e0a458">⚠ Ya no se ofrece gratis: '+faltan.join(', ')+'. Elegí otro y aplicá de nuevo.</p>'):'';}
+document.addEventListener('change',refrescarDesplegable);
+async function probar(){let s=document.getElementById('salida');let m=document.getElementById('probar-modelo').value;
+ s.textContent='Probando '+m+'…';
+ let r=await fetch('/api/probar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({modelo:m})});
+ s.textContent=m+': '+JSON.stringify(await r.json(),null,2);}
+async function probarTodos(){let s=document.getElementById('salida');s.textContent='';
+ for(let m of seleccionados()){s.textContent+='Probando '+m+'…\n';
+  try{let r=await fetch('/api/probar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({modelo:m})});
+   let d=await r.json();s.textContent+=m+': '+(d.respuesta?('OK · costo '+d.costo_estimado):('FALLA · '+(d.error||'sin respuesta')))+'\n';}
+  catch(e){s.textContent+=m+': FALLA · '+e+'\n';}}}
+cargar().then(refrescarDesplegable);
 </script></body></html>"""
 
 FREE_FILE = "/data/modelos-gratis.json"
@@ -158,7 +177,8 @@ class H(BaseHTTPRequestHandler):
         if self.path == "/api/probar":
             try:
                 sel = selection()
-                d = call("/v1/chat/completions", {"model": sel["principal"],
+                wanted = json.loads(raw or b"{}").get("modelo") or sel["principal"]
+                d = call("/v1/chat/completions", {"model": wanted,
                     "messages": [{"role": "user", "content": "Responde solo ANTSEED_OK"}],
                     "max_tokens": 20})
                 self.send_json({"respuesta": d["choices"][0]["message"]["content"],
