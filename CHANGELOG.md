@@ -1,5 +1,13 @@
 # Historial de versiones
 
+## 1.3.0 — 2026-12-28
+
+- Corregido el error de sintaxis que mataba toda la parte interactiva de la interfaz (la lista no cargaba, el desplegable salía vacío y cambiar principal/respaldo no hacía nada).
+- La lista de modelos gratis, los preseleccionados, el desplegable de prueba y el aviso de «ya no se ofrece gratis» vienen escritos desde el servidor leyendo los registros; la lista se sigue refrescando cada 1 hora.
+- Interfaz en español, inglés y chino simplificado, con icono 🌐 junto al selector; el idioma elegido se guarda y se restaura al abrir. Se traduce todo, incluido el pie.
+- Pie de página: «Hecho con ❤️ por Nicolight Copernight — San Salvador, El Salvador» (en chino: 圣萨尔瓦多，萨尔瓦多).
+- README en español, inglés (`README.en.md`) y chino simplificado (`README.zh.md`), enlazados entre sí.
+
 ## 1.2.2 — 2026-12-28
 
 - La interfaz ya no se queda en «revisando…»: atiende varias peticiones a la vez, la lista y los preseleccionados se muestran sin esperar al comprador y el navegador reintenta solo si algo tarda.
