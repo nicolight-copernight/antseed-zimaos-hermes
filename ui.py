@@ -3,6 +3,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 PAGE = """<!doctype html><html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>AntSeed</title>
+<link rel="icon" type="image/png" href="https://antseed.com/brand/downloads/antseed-ants-token.png">
 <style>
 body{font-family:system-ui,sans-serif;background:#0f1312;color:#eceee9;margin:0;padding:24px}
 .card{max-width:820px;margin:auto;background:#181d1b;border-radius:16px;padding:24px}
