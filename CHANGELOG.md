@@ -1,5 +1,8 @@
 # Historial de versiones
 
+## 1.1.1 — 2026-12-28
+- Documentada la versión de Hermes probada (v1.1.0) y que los respaldos del mismo proveedor no necesitan perfiles en esa versión.
+
 ## 1.1.0 — 2026-12-28
 - Elección automática de los mejores modelos gratis en la instalación inicial y con botón.
 - Selector español/inglés en interfaz y notificaciones.

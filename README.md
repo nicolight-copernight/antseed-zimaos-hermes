@@ -51,6 +51,10 @@ El bloque `x-casaos` del compose es solo para ZimaOS; Docker lo ignora. Hermes t
 - `ui.py` — interfaz web y aplicación de la selección a Hermes.
 - `instalar.sh` — instalación automatizada.
 
+## Versión de Hermes
+
+Probado con **Hermes Agent v1.1.0 (2026.9.24)**, el paquete oficial de la tienda de ZimaOS. En esta versión, los respaldos pueden compartir el mismo proveedor `custom` y la misma dirección de AntSeed, cada uno con su modelo, sin necesidad de perfiles separados. En versiones viejas de Hermes eso podía fallar en el segundo o tercer respaldo y requerir perfiles; si te pasa, actualizá Hermes.
+
 ## Notas
 
 - Algunos modelos «free» exigen staking de ANTS; la lista muestra precio 0, pero un proveedor puede rechazar sin staking. Probá con el botón antes de dejarlo como principal.
