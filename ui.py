@@ -1,5 +1,5 @@
 import base64, hmac, json, os, re, shutil, threading, time, urllib.request, urllib.parse
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PAGE = """<!doctype html><html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>AntSeed</title>
@@ -45,17 +45,26 @@ document.getElementById('t-probar').textContent=t.probar;document.getElementById
 document.getElementById('t-notif').textContent=t.notif;document.getElementById('t-guardar-notif').textContent=t.guardar;
 await fetch('/api/idioma',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({idioma:l})});}
 async function cargar(){
- let r=await fetch('/api/modelos');let d=await r.json();modelos=d.modelos||[];
- document.getElementById('estado').textContent=d.ok?'activo':'sin respuesta';
- document.getElementById('actualizado').textContent=d.actualizado?('lista de '+d.actualizado):'';
- let sel=d.seleccion||{};let tb=document.getElementById('modelos');tb.innerHTML='';
- modelos.forEach(m=>{
-  let tr=document.createElement('tr');
-  tr.innerHTML='<td><input type="radio" name="principal" value="'+m.modelo+'"'+(sel.principal===m.modelo?' checked':'')+'></td>'+
-  '<td><input type="checkbox" class="respaldo" value="'+m.modelo+'"'+((sel.respaldos||[]).includes(m.modelo)?' checked':'')+'></td>'+
-  '<td>'+m.modelo+'</td><td class="muted">'+m.proveedor+'</td>';
-  tb.appendChild(tr);});
- if(!modelos.length)tb.innerHTML='<tr><td colspan="4">No hay modelos gratis en la lista todavía. Esperá el refresco.</td></tr>';
+ try{
+  let c=new AbortController();let t=setTimeout(()=>c.abort(),8000);
+  let r=await fetch('/api/modelos',{signal:c.signal});clearTimeout(t);
+  let d=await r.json();modelos=d.modelos||[];
+  document.getElementById('estado').textContent=d.ok?'activo':'sin respuesta de AntSeed';
+  document.getElementById('actualizado').textContent=d.actualizado?('lista de '+d.actualizado):'';
+  let sel=d.seleccion||{};let tb=document.getElementById('modelos');tb.innerHTML='';
+  let filas=modelos.length?modelos:[sel.principal,...(sel.respaldos||[])].filter(Boolean).map(m=>({modelo:m,proveedor:'preseleccionado'}));
+  filas.forEach(m=>{
+   let tr=document.createElement('tr');
+   tr.innerHTML='<td><input type="radio" name="principal" value="'+m.modelo+'"'+(sel.principal===m.modelo?' checked':'')+'></td>'+
+   '<td><input type="checkbox" class="respaldo" value="'+m.modelo+'"'+((sel.respaldos||[]).includes(m.modelo)?' checked':'')+'></td>'+
+   '<td>'+m.modelo+'</td><td class="muted">'+m.proveedor+'</td>';
+   tb.appendChild(tr);});
+  if(!filas.length)tb.innerHTML='<tr><td colspan="4">No hay modelos gratis en la lista todavía. Esperá el refresco.</td></tr>';
+ }catch(e){
+  document.getElementById('estado').textContent='reintentando…';
+  document.getElementById('modelos').innerHTML='<tr><td colspan="4">La interfaz no respondió. Reintento solo en 5 segundos…</td></tr>';
+  setTimeout(()=>cargar().then(refrescarDesplegable),5000);
+ }
 }
 async function aplicar(){
  let p=document.querySelector('input[name=principal]:checked');
@@ -124,7 +133,11 @@ def free_models():
     models = [{"modelo": k, "proveedor": v} for k, v in sorted(found.items())]
     mtime = os.path.getmtime(FREE_FILE)
     import datetime
-    when = datetime.datetime.fromtimestamp(mtime).strftime("%H:%M")
+    try:
+        from zoneinfo import ZoneInfo
+        when = datetime.datetime.fromtimestamp(mtime, ZoneInfo(os.environ.get("TZ", "America/Guatemala"))).strftime("%H:%M")
+    except Exception:
+        when = datetime.datetime.fromtimestamp(mtime).strftime("%H:%M")
     return models, when
 
 def selection():
@@ -133,11 +146,11 @@ def selection():
     except Exception:
         return DEFAULT_SEL
 
-def call(path, data=None):
+def call(path, data=None, timeout=60):
     req = urllib.request.Request("http://127.0.0.1:8377" + path,
         data=json.dumps(data).encode() if data else None,
         headers={"Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=60) as r:
+    with urllib.request.urlopen(req, timeout=timeout) as r:
         return json.loads(r.read())
 
 def apply_hermes(sel):
@@ -166,7 +179,7 @@ def notify(title, message):
     try:
         cfg = json.load(open(NOTIF_FILE))
     except Exception:
-        return False
+        return False, "sin configuracion de notificaciones"
     try:
         if cfg.get("tipo") == "ntfy":
             req = urllib.request.Request(cfg["url"].rstrip("/") + "/" + urllib.parse.quote(cfg["clave"]),
@@ -175,10 +188,10 @@ def notify(title, message):
             req = urllib.request.Request(cfg["url"].rstrip("/") + "/message?token=" + urllib.parse.quote(cfg["clave"]),
                 data=json.dumps({"title": title, "message": message, "priority": 5}).encode(),
                 headers={"Content-Type": "application/json"})
-        urllib.request.urlopen(req, timeout=15).read()
-        return True
-    except Exception:
-        return False
+        with urllib.request.urlopen(req, timeout=15) as r:
+            return True, "HTTP " + str(r.status)
+    except Exception as e:
+        return False, str(e)
 
 def watch_models():
     warned = set()
@@ -255,6 +268,8 @@ UI_PASS = os.environ.get("ANTSEED_UI_PASS", "cambiar-esta-clave")
 
 class H(BaseHTTPRequestHandler):
     def autorizado(self):
+        if UI_PASS in ("", "cambiar-esta-clave"):
+            return True
         cab = self.headers.get("Authorization", "")
         if not cab.startswith("Basic "):
             return False
@@ -280,7 +295,7 @@ class H(BaseHTTPRequestHandler):
         if self.path == "/api/modelos":
             models, when = free_models()
             try:
-                call("/v1/models"); ok = True
+                call("/v1/models", timeout=3); ok = True
             except Exception:
                 ok = False
             self.send_json({"ok": ok, "modelos": models, "actualizado": when,
@@ -325,11 +340,11 @@ class H(BaseHTTPRequestHandler):
             return
         if self.path == "/api/idioma":
             try:
-                lang = json.loads(raw).get("idioma")
-                if lang not in ("es", "en"):
+                idioma = json.loads(raw).get("idioma")
+                if idioma not in ("es", "en"):
                     raise ValueError("idioma")
-                json.dump({"idioma": lang}, open("/data/idioma.json", "w"))
-                self.send_json({"idioma": lang})
+                json.dump({"idioma": idioma}, open("/data/idioma.json", "w"))
+                self.send_json({"idioma": idioma})
             except Exception as e:
                 self.send_json({"error": str(e)}, 400)
             return
@@ -338,9 +353,12 @@ class H(BaseHTTPRequestHandler):
                 cfg = json.loads(raw)
                 if cfg.get("tipo") not in ("gotify", "ntfy") or not cfg.get("url") or not cfg.get("clave"):
                     raise ValueError("faltan tipo, URL o clave")
+                if not str(cfg["url"]).startswith(("http://", "https://")):
+                    raise ValueError("la URL debe empezar con http:// o https://")
+                cfg["url"] = str(cfg["url"]).rstrip("/")
                 json.dump(cfg, open(NOTIF_FILE, "w"))
-                ok = notify("AntSeed", "Notifications on. I will warn you if a model stops being offered free." if lang() == "en" else "Notificaciones activas. Te avisare si un modelo deja de ofrecerse gratis.")
-                self.send_json({"guardado": True, "aviso_de_prueba": ok})
+                ok, detalle = notify("AntSeed", "Notifications on. I will warn you if a model stops being offered free." if lang() == "en" else "Notificaciones activas. Te avisare si un modelo deja de ofrecerse gratis.")
+                self.send_json({"guardado": True, "aviso_de_prueba": ok, "detalle": detalle})
             except Exception as e:
                 self.send_json({"error": str(e)}, 400)
             return
@@ -363,4 +381,4 @@ class H(BaseHTTPRequestHandler):
 
 threading.Thread(target=watch_models, daemon=True).start()
 threading.Thread(target=initial_pick, daemon=True).start()
-HTTPServer(("0.0.0.0", 8378), H).serve_forever()
+ThreadingHTTPServer(("0.0.0.0", 8378), H).serve_forever()

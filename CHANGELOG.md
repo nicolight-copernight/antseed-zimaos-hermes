@@ -1,5 +1,12 @@
 # Historial de versiones
 
+## 1.2.2 — 2026-12-28
+
+- La interfaz ya no se queda en «revisando…»: atiende varias peticiones a la vez, la lista y los preseleccionados se muestran sin esperar al comprador y el navegador reintenta solo si algo tarda.
+- Corregido el guardado de notificaciones Gotify/ntfy, que fallaba con un error interno y nunca enviaba el aviso de prueba. Ahora la interfaz dice si el aviso salió y por qué falló si no salió.
+- La hora de la lista se muestra en la zona horaria configurada.
+- La contraseña de la interfaz solo se activa cuando el dueño pone la suya en el YAML; con el valor de ejemplo no deja fuera a nadie ni protege con una clave pública.
+
 ## 1.2.1 — 2026-12-28
 
 - Enlaces al artículo paso a paso y a la guía manual para quien prefiera hacerlo a mano.
