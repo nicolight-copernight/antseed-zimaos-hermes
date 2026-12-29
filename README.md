@@ -27,6 +27,18 @@ sh instalar.sh
 
 El script crea `/DATA/AppData/antseed`, copia la interfaz e instala la app con `casaos-cli`. No toca ninguna otra app.
 
+## Usuario y contraseña de la interfaz
+
+La interfaz web (puerto 8378) pide usuario y contraseña. Los valores por defecto están en el `docker-compose.yml`, en el servicio `antseed-ui`:
+
+```yaml
+    environment:
+      ANTSEED_UI_USER: antseed
+      ANTSEED_UI_PASS: cambiar-esta-clave
+```
+
+Cambialos por los tuyos antes de exponer la interfaz fuera de tu red local. En ZimaOS se editan en los ajustes de la aplicación AntSeed; en Docker puro, en el YAML, y luego se recrea el contenedor `antseed-ui`.
+
 ## Docker puro (sin ZimaOS)
 
 También funciona con Docker y Docker Compose en cualquier Linux, porque la app son dos contenedores en red host. Solo hay que ajustar las rutas del `docker-compose.yml`:

@@ -20,6 +20,10 @@ services:
     container_name: antseed-ui
     restart: unless-stopped
     network_mode: host
+    environment:
+      # Usuario y clave de la interfaz web (puerto 8378). Cambialos por los tuyos.
+      ANTSEED_UI_USER: antseed
+      ANTSEED_UI_PASS: cambiar-esta-clave
     volumes:
       - type: bind
         source: /DATA/AppData/antseed/ui.py

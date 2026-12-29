@@ -1,4 +1,4 @@
-import json, os, re, shutil, threading, time, urllib.request, urllib.parse
+import base64, hmac, json, os, re, shutil, threading, time, urllib.request, urllib.parse
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 PAGE = """<!doctype html><html lang="es"><head><meta charset="utf-8">
@@ -250,7 +250,24 @@ def initial_pick():
             return
         time.sleep(30)
 
+UI_USER = os.environ.get("ANTSEED_UI_USER", "antseed")
+UI_PASS = os.environ.get("ANTSEED_UI_PASS", "cambiar-esta-clave")
+
 class H(BaseHTTPRequestHandler):
+    def autorizado(self):
+        cab = self.headers.get("Authorization", "")
+        if not cab.startswith("Basic "):
+            return False
+        try:
+            usuario, _, clave = base64.b64decode(cab[6:]).decode().partition(":")
+        except Exception:
+            return False
+        return hmac.compare_digest(usuario, UI_USER) and hmac.compare_digest(clave, UI_PASS)
+    def pedir_login(self):
+        self.send_response(401)
+        self.send_header("WWW-Authenticate", 'Basic realm="AntSeed"')
+        self.send_header("Content-Length", "0")
+        self.end_headers()
     def send_json(self, obj, code=200):
         body = json.dumps(obj).encode()
         self.send_response(code)
@@ -258,6 +275,8 @@ class H(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.end_headers(); self.wfile.write(body)
     def do_GET(self):
+        if not self.autorizado():
+            self.pedir_login(); return
         if self.path == "/api/modelos":
             models, when = free_models()
             try:
@@ -273,6 +292,8 @@ class H(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.end_headers(); self.wfile.write(body)
     def do_POST(self):
+        if not self.autorizado():
+            self.pedir_login(); return
         length = int(self.headers.get("Content-Length") or 0)
         raw = self.rfile.read(length) if length else b"{}"
         if self.path == "/api/aplicar":

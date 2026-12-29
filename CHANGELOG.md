@@ -1,5 +1,9 @@
 # Historial de versiones
 
+## 1.2.0 — 2026-12-28
+
+- La interfaz web pide usuario y contraseña (autenticación básica). Valores por defecto en el YAML (`ANTSEED_UI_USER` / `ANTSEED_UI_PASS`), cambiables en los ajustes de la app.
+
 ## 1.1.1 — 2026-12-28
 - Documentada la versión de Hermes probada (v1.1.0) y que los respaldos del mismo proveedor no necesitan perfiles en esa versión.
 
